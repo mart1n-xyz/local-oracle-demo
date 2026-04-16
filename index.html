@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Local Oracle</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: #fafafa;
+  color: #1a1a2e;
+  overflow: hidden;
+  height: 100vh;
+  user-select: none;
+}
+
+.deck {
+  width: 100vw;
+  height: 100vh;
+  position: relative;
+}
+
+.slide {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  opacity: 0;
+  transform: translateX(60px);
+  transition: opacity 0.5s ease, transform 0.5s ease;
+  pointer-events: none;
+  text-align: center;
+}
+
+.slide.active {
+  opacity: 1;
+  transform: translateX(0);
+  pointer-events: auto;
+}
+
+.slide.exit-left {
+  opacity: 0;
+  transform: translateX(-60px);
+}
+
+h1 {
+  font-size: clamp(2rem, 5vw, 3.5rem);
+  font-weight: 800;
+  line-height: 1.15;
+  margin-bottom: 0.5rem;
+}
+
+h2 {
+  font-size: clamp(1.5rem, 3.5vw, 2.5rem);
+  font-weight: 700;
+  margin-bottom: 1rem;
+}
+
+h3 {
+  font-size: clamp(1.1rem, 2.5vw, 1.5rem);
+  font-weight: 600;
+  margin-bottom: 0.75rem;
+}
+
+p, .desc {
+  font-size: clamp(0.95rem, 1.8vw, 1.2rem);
+  color: #444;
+  max-width: 760px;
+  line-height: 1.6;
+}
+
+.subtitle {
+  font-size: clamp(1rem, 2vw, 1.3rem);
+  font-weight: 400;
+  color: #666;
+  margin-top: 0.5rem;
+}
+
+.big-emoji {
+  font-size: clamp(3rem, 8vw, 5rem);
+  margin: 0.5rem 0;
+}
+
+.fade-up, [data-step] {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.45s ease, transform 0.45s ease;
+}
+
+.fade-up.show, [data-step].show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.char-row {
+  display: flex;
+  gap: 3rem;
+  align-items: flex-start;
+  justify-content: center;
+  margin: 1.5rem 0;
+  flex-wrap: wrap;
+}
+
+.character {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.avatar {
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.5rem;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+}
+
+.avatar.oracle { background: linear-gradient(135deg, #dbeafe, #93c5fd); }
+.avatar.yes { background: linear-gradient(135deg, #d4edda, #a8e6a3); }
+.avatar.no { background: linear-gradient(135deg, #f8d7da, #f5a3a8); }
+
+.char-name {
+  font-weight: 700;
+  font-size: 1rem;
+}
+
+.char-quote {
+  font-size: 0.9rem;
+  color: #666;
+  font-style: italic;
+  max-width: 220px;
+}
+
+.tag {
+  display: inline-block;
+  padding: 0.2rem 0.6rem;
+  border-radius: 99px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.tag.green { background: #e8f5e9; color: #2e7d32; }
+.tag.red { background: #ffebee; color: #c62828; }
+.tag.blue { background: #e3f2fd; color: #1565c0; }
+
+.protocol-box {
+  background: white;
+  border: 2px solid #1a1a2e;
+  border-radius: 16px;
+  padding: 1.5rem 2rem;
+  max-width: 640px;
+  margin: 1.5rem auto;
+  box-shadow: 0 8px 30px rgba(0,0,0,0.08);
+}
+
+.protocol-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  font-size: clamp(0.85rem, 1.5vw, 1rem);
+  text-align: left;
+}
+
+.step-icon {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #1a1a2e;
+  color: white;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.compare {
+  display: flex;
+  gap: 2rem;
+  align-items: stretch;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin: 1rem 0;
+}
+
+.compare-card {
+  background: white;
+  border-radius: 12px;
+  padding: 1.25rem;
+  min-width: 220px;
+  max-width: 300px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  border: 2px solid #eee;
+  text-align: left;
+}
+
+.compare-card.winner { border-color: #4caf50; background: #f9fff9; }
+.compare-card.info { border-color: #90caf9; background: #f8fbff; }
+
+.vs {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: #ccc;
+  display: flex;
+  align-items: center;
+}
+
+.flow-arrow {
+  font-size: 2rem;
+  color: #bbb;
+  margin: 0.5rem 0;
+}
+
+.market-bar-wrap {
+  width: min(540px, 90vw);
+  margin: 1.5rem auto;
+}
+
+.market-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #888;
+  margin-bottom: 0.4rem;
+}
+
+.market-bar {
+  height: 30px;
+  background: #eceff1;
+  border-radius: 15px;
+  overflow: hidden;
+  display: flex;
+}
+
+.market-yes, .market-no {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  font-weight: 700;
+  font-size: 0.8rem;
+  transition: width 0.8s ease;
+}
+
+.market-yes { background: linear-gradient(90deg, #4caf50, #66bb6a); }
+.market-no { background: linear-gradient(90deg, #ef5350, #e57373); }
+
+.reserve-box {
+  background: #fff8e1;
+  border: 2px dashed #ffb300;
+  border-radius: 12px;
+  padding: 1rem 1.25rem;
+  max-width: 520px;
+  margin: 1rem auto 0;
+}
+
+.grid-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.8rem;
+  max-width: 760px;
+  margin-top: 1rem;
+}
+
+.grid-card {
+  background: white;
+  border-radius: 12px;
+  padding: 1rem;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+  border: 2px solid #eee;
+  text-align: left;
+}
+
+.nav {
+  position: fixed;
+  bottom: 1.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  z-index: 50;
+}
+
+.nav-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 2px solid #ddd;
+  background: white;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  color: #666;
+  transition: all 0.2s ease;
+}
+
+.nav-btn:hover {
+  border-color: #1a1a2e;
+  color: #1a1a2e;
+  transform: scale(1.08);
+}
+
+.nav-btn:disabled {
+  opacity: 0.3;
+  cursor: default;
+  transform: none;
+}
+
+.slide-counter {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #aaa;
+  min-width: 50px;
+  text-align: center;
+}
+
+.progress-dots {
+  position: fixed;
+  top: 1.5rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 6px;
+  z-index: 50;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ddd;
+  transition: all 0.3s ease;
+  cursor: pointer;
+}
+
+.dot.active { background: #1a1a2e; transform: scale(1.3); }
+.dot.past { background: #999; }
+.dot:hover { background: #666; transform: scale(1.2); }
+
+@media (max-width: 600px) {
+  .slide { padding: 1.25rem; }
+  .char-row { gap: 1.5rem; }
+  .avatar { width: 60px; height: 60px; font-size: 2rem; }
+  .compare { flex-direction: column; align-items: center; }
+  .vs { transform: rotate(90deg); margin: 0.5rem 0; }
+}
+</style>
+</head>
+<body>
+
+<div class="progress-dots" id="dots"></div>
+
+<div class="deck" id="deck">
+
+  <div class="slide" data-steps="1">
+    <h1>Local Oracle</h1>
+    <p class="subtitle">A community-grounded way to define, fund, and verify local outcomes</p>
+  </div>
+
+  <div class="slide" data-steps="2">
+    <div class="big-emoji">🗑️</div>
+    <h2>A local problem appears</h2>
+    <p>An illegal dump sits beside a playground.</p>
+    <p data-step="1" style="margin-top:0.75rem">The question is simple: <strong>will it be cleared by June 30?</strong></p>
+  </div>
+
+  <div class="slide" data-steps="3">
+    <div class="big-emoji">📍</div>
+    <h2>What is a local oracle?</h2>
+    <p data-step="1">A local oracle can be a neighborhood association, resident committee, civic collective, or local authority.</p>
+    <div class="protocol-box" data-step="2">
+      <div class="protocol-step">
+        <div class="step-icon">1</div>
+        <div>It identifies local problems that matter.</div>
+      </div>
+      <div class="protocol-step">
+        <div class="step-icon">2</div>
+        <div>It writes resolvable questions with evidence standards.</div>
+      </div>
+      <div class="protocol-step">
+        <div class="step-icon">3</div>
+        <div>It resolves what actually happened.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide" data-steps="3">
+    <h2>Example 1: Plain local oracle market</h2>
+    <p data-step="1">Question: <strong>Will the dump be cleared by June 30?</strong></p>
+    <div class="char-row" data-step="2">
+      <div class="character">
+        <div class="avatar yes">🧤</div>
+        <span class="char-name" style="color:#2e7d32">YES side</span>
+        <span class="tag green">Doers</span>
+        <span class="char-quote">People with local capacity to make it happen.</span>
+      </div>
+      <div class="vs">VS</div>
+      <div class="character">
+        <div class="avatar no">💸</div>
+        <span class="char-name" style="color:#c62828">NO side</span>
+        <span class="tag red">Capital</span>
+        <span class="char-quote">Skeptics, speculators, or mission-aligned funders.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide" data-steps="5">
+    <h2>How the plain market works</h2>
+    <div class="protocol-box">
+      <div class="protocol-step" data-step="1">
+        <div class="step-icon">1</div>
+        <div>The local oracle posts the question and sets evidence requirements.</div>
+      </div>
+      <div class="protocol-step" data-step="2">
+        <div class="step-icon">2</div>
+        <div>People bet YES or NO. NO-side participants are capital providers (possibly incl. the circle) and mission-aligned funders.</div>
+      </div>
+      <div class="protocol-step" data-step="3">
+        <div class="step-icon">3</div>
+        <div>YES-side participants are people with local capacity to make the outcome happen.</div>
+      </div>
+      <div class="protocol-step" data-step="4">
+        <div class="step-icon">4</div>
+        <div>If YES wins, the people who executed the task capture the upside funded by the losing side (I bet YES and go clean up the garbage, earning the NO capital).</div>
+      </div>
+      <div class="protocol-step" data-step="5">
+        <div class="step-icon">5</div>
+        <div>The local oracle's credibility comes from accurate curation and honest resolution.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide" data-steps="2">
+    <h2>Why this is interesting</h2>
+    <div class="compare">
+      <div class="compare-card info" data-step="1">
+        <h3>Without a local oracle</h3>
+        <p style="font-size:0.92rem;line-height:1.6">
+          The problem is visible.<br>
+          Locals can't coordinate funding to address it.<br>
+          Capital does not know where to go.<br>
+          No one trusts resolution.
+        </p>
+      </div>
+      <div class="vs">→</div>
+      <div class="compare-card winner" data-step="2">
+        <h3>With a local oracle</h3>
+        <p style="font-size:0.92rem;line-height:1.6">
+          Local knowledge becomes legible.<br>
+          Capital (incl. external) can enter.<br>
+          Funding attaches to a visible outcome.<br>
+          Resolution is backed by local reputation.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide" data-steps="2">
+    <div class="big-emoji">⚡</div>
+    <h2>Example 2: Add Draft-to-Funding</h2>
+    <p data-step="1">Now keep the same question, but add a <strong>reserve price</strong>.</p>
+    <div class="reserve-box fade-up" data-step="2">
+      <p style="font-size:1rem;color:#444;line-height:1.7">
+        Reserve price: <strong>$4,000</strong><br>
+        If market size reaches that threshold, the local oracle can hire a contractor directly.
+      </p>
+    </div>
+  </div>
+
+  <div class="slide" data-steps="5">
+    <h2>How Draft-to-Funding changes it</h2>
+    <div class="protocol-box">
+      <div class="protocol-step" data-step="1">
+        <div class="step-icon">1</div>
+        <div>The local oracle posts the same question, now with a reserve price.</div>
+      </div>
+      <div class="protocol-step" data-step="2">
+        <div class="step-icon">2</div>
+        <div>Bets accumulate on both sides.</div>
+      </div>
+      <div class="protocol-step" data-step="3">
+        <div class="step-icon">3</div>
+        <div>If total market size reaches the reserve, funding can be triggered.</div>
+      </div>
+      <div class="protocol-step" data-step="4">
+        <div class="step-icon">4</div>
+        <div>The local oracle hires and oversees a contractor, or pays for the intervention.</div>
+      </div>
+      <div class="protocol-step" data-step="5">
+        <div class="step-icon">5</div>
+        <div>The market is no longer only pricing an outcome, it can also unlock the budget to cause it.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide" data-steps="2">
+    <h2>Two paths, one local oracle</h2>
+    <div class="compare">
+      <div class="compare-card" data-step="1">
+        <h3>Plain market</h3>
+        <p style="font-size:0.92rem;line-height:1.6">
+          YES-side actors execute.<br>
+          Upside rewards local doers.<br>
+          Good when there is local capacity.
+        </p>
+      </div>
+      <div class="vs">VS</div>
+      <div class="compare-card winner" data-step="2">
+        <h3>Draft-to-Funding market</h3>
+        <p style="font-size:0.92rem;line-height:1.6">
+          Market reaches reserve.<br>
+          Local oracle can hire delivery directly.<br>
+          Limits speculation as market is closed once reserve prize size is reached.
+        </p>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide" data-steps="2">
+    <h2>Open questions</h2>
+    <div class="grid-cards">
+      <div class="grid-card" data-step="1">
+        <h3 style="font-size:0.95rem">⚖️ Legal framing</h3>
+        <p style="font-size:0.84rem;color:#666;line-height:1.5">In some jurisdictions, this may look like gambling or regulated prediction markets.</p>
+      </div>
+      <div class="grid-card" data-step="1">
+        <h3 style="font-size:0.95rem">🧾 Resolution credibility</h3>
+        <p style="font-size:0.84rem;color:#666;line-height:1.5">If the local oracle resolves dishonestly, the market loses credibility fast.</p>
+      </div>
+      <div class="grid-card" data-step="1">
+        <h3 style="font-size:0.95rem">💧 Thin liquidity</h3>
+        <p style="font-size:0.84rem;color:#666;line-height:1.5">Small local markets may need committed funders, syndicates, or network support.</p>
+      </div>
+      <div class="grid-card" data-step="2">
+        <h3 style="font-size:0.95rem">👀 Insider information</h3>
+        <p style="font-size:0.84rem;color:#666;line-height:1.5">"I know the dump is getting cleaned tomorrow."</p>
+        
+      </div>
+      <div class="grid-card" data-step="2">
+        <h3 style="font-size:0.95rem">🎯 Question quality</h3>
+        <p style="font-size:0.84rem;color:#666;line-height:1.5">Questions need to be tight, time-bounded, and verifiable.</p>
+      </div>
+      <div class="grid-card" data-step="2">
+        <h3 style="font-size:0.95rem">🏛️ Institutional role</h3>
+        <p style="font-size:0.84rem;color:#666;line-height:1.5">The local oracle needs enough legitimacy to define and resolve outcomes without capture.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="slide" data-steps="2">
+    <div class="big-emoji">📍</div>
+    <h2>Bottom line</h2>
+    <p data-step="1" style="font-size:1.15rem;max-width:720px">
+      A local oracle turns local knowledge into a credible market interface for local outcomes.
+    </p>
+    <p data-step="2" style="font-size:1rem;color:#555;max-width:720px;margin-top:1rem">
+      In the plain version, it rewards people who can make the outcome happen. In the Draft-to-Funding version, it can also unlock the budget to cause the outcome directly.
+    </p>
+  </div>
+
+</div>
+
+<div class="nav">
+  <button class="nav-btn" id="prev-btn" disabled>←</button>
+  <span class="slide-counter" id="counter">1 / 11</span>
+  <button class="nav-btn" id="next-btn">→</button>
+</div>
+
+<script>
+(function() {
+  const slides = Array.from(document.querySelectorAll('.slide'));
+  const totalSlides = slides.length;
+  let current = 0;
+  let subStep = 0;
+
+  const dotsEl = document.getElementById('dots');
+  slides.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i === 0 ? ' active' : '');
+    dotsEl.appendChild(d);
+  });
+  const dots = Array.from(dotsEl.children);
+
+  dots.forEach((d, i) => {
+    d.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (i !== current) {
+        current = i;
+        showSlide(i);
+      }
+    });
+  });
+
+  function getMaxSteps(idx) {
+    return parseInt(slides[idx].dataset.steps) || 1;
+  }
+
+  function updateNav() {
+    document.getElementById('prev-btn').disabled = (current === 0 && subStep === 0);
+    document.getElementById('counter').textContent = `${current + 1} / ${totalSlides}`;
+    dots.forEach((d, i) => {
+      d.className = 'dot' + (i === current ? ' active' : i < current ? ' past' : '');
+    });
+  }
+
+  function showSlide(idx) {
+    slides.forEach((s, i) => {
+      s.classList.remove('active', 'exit-left');
+      if (i < idx) s.classList.add('exit-left');
+    });
+    slides[idx].classList.add('active');
+    subStep = 0;
+    resetSlide(idx);
+    applySubStep(idx, 0);
+    updateNav();
+  }
+
+  function resetSlide(slideIdx) {
+    slides[slideIdx].querySelectorAll('.fade-up').forEach(el => el.classList.remove('show'));
+    slides[slideIdx].querySelectorAll('[data-step]').forEach(el => el.classList.remove('show'));
+    if (getMaxSteps(slideIdx) === 1) {
+      slides[slideIdx].querySelectorAll('.fade-up').forEach((el, i) => {
+        setTimeout(() => el.classList.add('show'), 250 + i * 120);
+      });
+    }
+  }
+
+  function applySubStep(slideIdx, step) {
+    const els = slides[slideIdx].querySelectorAll('[data-step]');
+    els.forEach(el => {
+      const s = parseInt(el.dataset.step);
+      if (s <= step) {
+        el.classList.add('show');
+      } else {
+        el.classList.remove('show');
+      }
+    });
+    if (step >= 1) {
+      slides[slideIdx].querySelectorAll('.fade-up:not([data-step])').forEach((el, i) => {
+        setTimeout(() => el.classList.add('show'), i * 100);
+      });
+    }
+  }
+
+  function next() {
+    const max = getMaxSteps(current);
+    if (subStep < max) {
+      subStep += 1;
+      applySubStep(current, subStep);
+      return;
+    }
+    if (current < totalSlides - 1) {
+      current += 1;
+      showSlide(current);
+    }
+  }
+
+  function prev() {
+    if (subStep > 0) {
+      subStep -= 1;
+      applySubStep(current, subStep);
+      return;
+    }
+    if (current > 0) {
+      current -= 1;
+      showSlide(current);
+      subStep = getMaxSteps(current);
+      applySubStep(current, subStep);
+    }
+  }
+
+  document.getElementById('next-btn').addEventListener('click', next);
+  document.getElementById('prev-btn').addEventListener('click', prev);
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.nav') && !e.target.closest('.dot')) next();
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === ' ') next();
+    if (e.key === 'ArrowLeft' || e.key === 'Backspace') prev();
+  });
+
+  let touchStartX = null;
+  document.addEventListener('touchstart', e => touchStartX = e.changedTouches[0].clientX, { passive: true });
+  document.addEventListener('touchend', e => {
+    if (touchStartX === null) return;
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    if (dx < -40) next();
+    if (dx > 40) prev();
+    touchStartX = null;
+  }, { passive: true });
+
+  showSlide(0);
+})();
+</script>
+
+</body>
+</html>
